@@ -25,9 +25,9 @@ runtime-state.json
 raw-provider-response*.json
 debug-dump*.json
 results/
+reports/
 
 # OS/editor
 .DS_Store
 .idea/
 .vscode/
-

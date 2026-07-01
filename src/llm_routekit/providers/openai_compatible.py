@@ -27,10 +27,13 @@ class OpenAICompatibleProvider(BaseProvider):
             payload["temperature"] = request.temperature
         if request.max_output_tokens is not None:
             payload["max_tokens"] = request.max_output_tokens
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         req = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
@@ -49,4 +52,3 @@ def _usage(payload: Mapping[str, Any]) -> Usage:
         output_tokens=payload.get("completion_tokens"),
         total_tokens=payload.get("total_tokens"),
     )
-

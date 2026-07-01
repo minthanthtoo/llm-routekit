@@ -14,6 +14,11 @@ class NullProvider(BaseProvider):
     def list_models(self) -> list[ModelDefinition]:
         return [ModelDefinition(provider_id="null", id="null-echo")]
 
+    def supports(self, model: ModelDefinition, request: ChatRequest) -> bool:
+        if model.provider_id == "null":
+            return model.id == "null-echo"
+        return True
+
     def chat(self, request: ChatRequest, route: RouteInfo, api_key: str = "", *, timeout_s: float = 60.0) -> ChatResponse:
         if self.fail:
             raise self.fail
@@ -25,4 +30,3 @@ class NullProvider(BaseProvider):
             route=route,
             usage=Usage(input_tokens=max(1, len(request.text_prompt()) // 4), output_tokens=max(1, len(text) // 4)),
         )
-

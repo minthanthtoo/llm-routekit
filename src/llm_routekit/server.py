@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .config import RouterConfig, ServerConfig
-from .errors import ProviderRequestError, RouterError
+from .errors import NoRouteAvailable, ProviderRequestError, RouterError
 from .models import ChatRequest
 from .redaction import redact
 from .router import Router
@@ -49,7 +49,7 @@ class RouteKitHandler(BaseHTTPRequestHandler):
             )
             return
         if path == "/status":
-            _json_response(self, 200, self.router.state.to_public_dict())
+            _json_response(self, 200, {"status": "ok", "providers": len(self.router.list_providers()), "models": len(self.router.list_models())})
             return
         _json_response(self, 404, {"error": "not_found"})
 
@@ -65,11 +65,16 @@ class RouteKitHandler(BaseHTTPRequestHandler):
             return
         try:
             request = ChatRequest.from_dict(payload)
+            object.__setattr__(request, "include_raw", False)
             if not request.messages or not request.text_prompt().strip():
                 _json_response(self, 400, {"error": "prompt_required"})
                 return
             if path == "/plan":
-                _json_response(self, 200, self.router.plan(request).to_dict())
+                plan = self.router.plan(request)
+                if plan.primary is None:
+                    _json_response(self, 400, {"error": "no_route_available", "plan": plan.to_dict()})
+                    return
+                _json_response(self, 200, plan.to_dict())
             else:
                 _json_response(self, 200, self.router.chat(request).to_dict())
         except ProviderRequestError as exc:
@@ -87,6 +92,11 @@ def run_server(host: str, port: int) -> None:
     config = RouterConfig.from_env()
     RouteKitHandler.router = Router(config)
     server = ThreadingHTTPServer((host, port), RouteKitHandler)
+    print(
+        f"llm-route-server listening on http://{host}:{port} "
+        f"providers={','.join(provider.id for provider in config.providers)} "
+        f"models={','.join(model.id for model in config.models)}"
+    )
     server.serve_forever()
 
 
@@ -102,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Warning: llm-route-server is binding to a non-loopback interface.", file=sys.stderr)
     try:
         run_server(host, port)
+    except KeyboardInterrupt:
+        return 0
     except RouterError as exc:
         print(redact(exc), file=sys.stderr)
         return 1
@@ -110,4 +122,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 from typing import Any, Mapping, Optional
 
 from ..models import ChatRequest, ChatResponse, ModelDefinition, RouteInfo
@@ -24,13 +24,14 @@ class GeminiProvider(BaseProvider):
 
     def chat(self, request: ChatRequest, route: RouteInfo, api_key: str, *, timeout_s: float = 60.0) -> ChatResponse:
         system_parts = []
-        user_parts = []
+        contents = []
         for message in request.messages:
             if message.role == "system":
                 system_parts.append({"text": message.content})
             else:
-                user_parts.append({"text": message.content})
-        payload: dict[str, Any] = {"contents": [{"role": "user", "parts": user_parts or [{"text": ""}]}]}
+                role = "model" if message.role == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": message.content}]})
+        payload: dict[str, Any] = {"contents": contents or [{"role": "user", "parts": [{"text": ""}]}]}
         if system_parts:
             payload["systemInstruction"] = {"parts": system_parts}
         if request.temperature is not None:
@@ -49,8 +50,11 @@ class GeminiProvider(BaseProvider):
         return ChatResponse(text=text, route=route, raw=raw)
 
     def _build_url(self, model: str, api_key: str) -> str:
-        if "{model}" in self.base_url or "{key}" in self.base_url:
+        if "{key}" in self.base_url:
             return self.base_url.format(model=model, key=api_key)
+        if "{model}" in self.base_url:
+            formatted = self.base_url.format(model=model)
+            return _append_key_if_missing(formatted, api_key)
         joiner = "&" if "?" in self.base_url else "?"
         return f"{self.base_url}{joiner}{urlencode({'key': api_key})}"
 
@@ -62,3 +66,12 @@ def _extract_text(body: Mapping[str, Any]) -> str:
         return ""
     return str(parts[0].get("text", ""))
 
+
+def _append_key_if_missing(url: str, api_key: str) -> str:
+    split = urlsplit(url)
+    query = parse_qs(split.query)
+    if "key" in query:
+        return url
+    joiner = "&" if split.query else ""
+    query_string = split.query + joiner + urlencode({"key": api_key})
+    return urlunsplit((split.scheme, split.netloc, split.path, query_string, split.fragment))

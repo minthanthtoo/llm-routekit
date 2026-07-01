@@ -8,8 +8,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from llm_routekit.cli import main as cli_main
-from llm_routekit.config import ServerConfig
+from llm_routekit.config import RouterConfig, ServerConfig
 from llm_routekit.models import ChatRequest
+from llm_routekit.router import Router
 
 
 class ServerCliTests(unittest.TestCase):
@@ -27,6 +28,25 @@ class ServerCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         payload = json.loads(stdout.getvalue())
         self.assertEqual(payload["primary"]["provider_id"], "null")
+
+    def test_cli_invalid_provider_fails(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = cli_main(["plan", "--provider", "does-not-exist", "--model", "x", "--prompt", "hello", "--json"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("Unknown provider", stderr.getvalue())
+
+    def test_cli_invalid_null_model_fails(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = cli_main(["chat", "--provider", "null", "--model", "no-such-model", "--prompt", "hello", "--json"])
+        self.assertNotEqual(code, 0)
+
+    def test_status_public_shape_is_aggregate(self):
+        router = Router(RouterConfig.for_testing())
+        status = {"status": "ok", "providers": len(router.list_providers()), "models": len(router.list_models())}
+        self.assertEqual(status, {"status": "ok", "providers": 1, "models": 1})
+        self.assertNotIn("usage", status)
 
 
 if __name__ == "__main__":

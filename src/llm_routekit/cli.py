@@ -4,8 +4,8 @@ import argparse
 import json
 import sys
 
-from .config import RouterConfig
-from .errors import ProviderRequestError, RouterError
+from .config import BUILTIN_PROVIDERS, RouterConfig
+from .errors import NoRouteAvailable, ProviderRequestError, RouterError
 from .models import ChatRequest, ModelDefinition
 from .redaction import redact
 from .router import Router
@@ -75,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
                     print(f'{model["provider_id"]:<14} {model["id"]}')
             return 0
 
+        if args.provider not in BUILTIN_PROVIDERS:
+            raise NoRouteAvailable(f"Unknown provider: {args.provider}")
         config = RouterConfig.from_env(provider_ids=(args.provider,), model_ids=(args.model,))
         if not config.models:
             config = RouterConfig(
@@ -93,7 +95,10 @@ def main(argv: list[str] | None = None) -> int:
             max_output_tokens=args.max_output_tokens,
         )
         if args.command == "plan":
-            payload = router.plan(request).to_dict()
+            plan = router.plan(request)
+            if plan.primary is None:
+                raise NoRouteAvailable("No route available.")
+            payload = plan.to_dict()
         else:
             payload = router.chat(request).to_dict()
         if args.json:

@@ -28,5 +28,4 @@ if os.environ.get("CUSTOM_OPENAI_API_KEY"):
     response = router.chat(ChatRequest.user("hello", provider="custom-openai", model="example-model"))
     print(response.text)
 else:
-    print("Set CUSTOM_OPENAI_API_KEY to run this example.")
-
+    print("Set CUSTOM_OPENAI_API_KEY, provider.base_url, and the model id for a real OpenAI-compatible endpoint.")

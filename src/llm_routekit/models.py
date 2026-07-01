@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
+from .redaction import redact, redact_object
+
 
 @dataclass(frozen=True)
 class ProviderDefinition:
@@ -132,7 +134,7 @@ class RouteInfo:
             "provider_id": self.provider_id,
             "provider_name": self.provider_name,
             "model_id": self.model_id,
-            "credential_label": self.credential_label,
+            "credential_label": redact(self.credential_label),
             "credential_fingerprint": self.credential_fingerprint,
             "score": self.score,
             "quota_availability": self.quota_availability,
@@ -220,6 +222,5 @@ class ChatResponse:
         if self.finish_reason:
             payload["finish_reason"] = self.finish_reason
         if self.raw is not None:
-            payload["raw"] = dict(self.raw)
+            payload["raw"] = redact_object(dict(self.raw))
         return payload
-
