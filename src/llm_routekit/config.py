@@ -42,6 +42,32 @@ BUILTIN_PROVIDERS = {
         requires_api_key=True,
         env_vars=("GROQ_API_KEY",),
     ),
+    "openrouter": ProviderDefinition(
+        id="openrouter",
+        name="OpenRouter",
+        api_style="openai-compatible",
+        base_url="https://openrouter.ai/api/v1",
+        requires_api_key=True,
+        env_vars=("OPENROUTER_API_KEY",),
+    ),
+    "local-openai": ProviderDefinition(
+        id="local-openai",
+        name="Local OpenAI-Compatible",
+        api_style="openai-compatible",
+        base_url="http://127.0.0.1:11434/v1",
+        requires_api_key=False,
+        env_vars=(),
+        status="local-only",
+    ),
+}
+
+DEFAULT_MODELS = {
+    "null": "null-echo",
+    "gemini": "gemini-2.0-flash",
+    "openai": "gpt-4o-mini",
+    "groq": "llama-3.1-8b-instant",
+    "openrouter": "openrouter/auto",
+    "local-openai": "llama3.1",
 }
 
 
@@ -85,8 +111,7 @@ class RouterConfig:
                     provider_id, model_id = ids[0], model
                 models.append(ModelDefinition(provider_id=provider_id, id=model_id))
         else:
-            defaults = {"null": "null-echo", "gemini": "gemini-2.0-flash", "openai": "gpt-4o-mini", "groq": "llama-3.1-8b-instant"}
-            models.extend(ModelDefinition(provider_id=provider.id, id=defaults.get(provider.id, "default")) for provider in providers)
+            models.extend(ModelDefinition(provider_id=provider.id, id=DEFAULT_MODELS.get(provider.id, "default")) for provider in providers)
 
         credentials: list[SecretBinding] = []
         for provider in providers:
@@ -95,6 +120,20 @@ class RouterConfig:
             else:
                 credentials.append(SecretBinding(provider_id=provider.id, source="none", label="no-key"))
         return cls(providers=providers, models=tuple(models), credentials=tuple(credentials))
+
+    @classmethod
+    def all_builtin(cls) -> "RouterConfig":
+        providers = tuple(BUILTIN_PROVIDERS.values())
+        models = tuple(
+            ModelDefinition(provider_id=provider.id, id=DEFAULT_MODELS.get(provider.id, "default"))
+            for provider in providers
+        )
+        credentials = tuple(
+            SecretBinding(provider_id=provider.id, source="none", label="no-key")
+            for provider in providers
+            if not provider.requires_api_key
+        )
+        return cls(providers=providers, models=models, credentials=credentials)
 
 
 @dataclass(frozen=True)
@@ -116,4 +155,3 @@ def _csv(value: Optional[str]) -> tuple[str, ...]:
     if not value:
         return ()
     return tuple(item.strip() for item in value.split(",") if item.strip())
-

@@ -17,7 +17,7 @@ Version `0.1.0` is an alpha implementation. It includes:
 - redaction utilities
 - `NullProvider` for no-network tests
 - Gemini adapter
-- OpenAI-compatible adapter
+- OpenAI-compatible adapter for OpenAI, Groq, OpenRouter, and local servers
 - CLI: `llm-route`
 - local HTTP server: `llm-route-server`
 - public release check scripts
@@ -61,6 +61,38 @@ Private/local files:
 The server binds to `127.0.0.1` by default. Binding to a public interface is
 an explicit opt-in and prints a warning.
 
+## Built-In Providers
+
+These providers are built into v0.1.0. Provider metadata is public-safe; actual
+keys stay in your environment.
+
+| Provider ID | Provider | API Style | Key Env Vars | Default Model |
+| --- | --- | --- | --- | --- |
+| `null` | Null Provider | local test adapter | none | `null-echo` |
+| `gemini` | Google Gemini | Gemini REST | `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` | `gemini-2.0-flash` |
+| `openai` | OpenAI Compatible | OpenAI chat completions | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `groq` | Groq | OpenAI-compatible chat completions | `GROQ_API_KEY` | `llama-3.1-8b-instant` |
+| `openrouter` | OpenRouter | OpenAI-compatible chat completions | `OPENROUTER_API_KEY` | `openrouter/auto` |
+| `local-openai` | Local OpenAI-compatible server | OpenAI chat completions | none | `llama3.1` |
+
+The `openai`, `groq`, `openrouter`, and `local-openai` entries use the same
+OpenAI-compatible adapter with different base URLs and credential rules.
+
+List providers:
+
+```bash
+llm-route providers
+llm-route providers --json
+```
+
+List default models:
+
+```bash
+llm-route models
+llm-route models --provider groq
+llm-route models --json
+```
+
 ## Python Usage
 
 ```python
@@ -76,6 +108,18 @@ print(response.route.provider_id, response.route.model_id)
 ```
 
 ## CLI
+
+List available providers:
+
+```bash
+llm-route providers
+```
+
+List known default models:
+
+```bash
+llm-route models
+```
 
 Plan without calling a provider:
 
@@ -101,6 +145,26 @@ OpenAI-compatible example:
 ```bash
 export OPENAI_API_KEY=""
 llm-route chat --provider openai --model gpt-4o-mini --prompt "hello"
+```
+
+Groq example:
+
+```bash
+export GROQ_API_KEY=""
+llm-route chat --provider groq --model llama-3.1-8b-instant --prompt "hello"
+```
+
+OpenRouter example:
+
+```bash
+export OPENROUTER_API_KEY=""
+llm-route chat --provider openrouter --model openrouter/auto --prompt "hello"
+```
+
+Local OpenAI-compatible example:
+
+```bash
+llm-route chat --provider local-openai --model llama3.1 --prompt "hello"
 ```
 
 ## HTTP Server
@@ -134,4 +198,3 @@ python scripts/check_public_release.py
 python -m build
 python scripts/check_dist_artifacts.py dist
 ```
-

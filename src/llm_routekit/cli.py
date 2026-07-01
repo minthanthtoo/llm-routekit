@@ -14,6 +14,15 @@ from .router import Router
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Secret-safe multi-provider LLM routing.")
     sub = parser.add_subparsers(dest="command", required=True)
+    providers = sub.add_parser("providers")
+    providers.add_argument("--json", action="store_true")
+    providers.add_argument("--configured", action="store_true", help="Show only providers selected by environment config.")
+
+    models = sub.add_parser("models")
+    models.add_argument("--provider", default=None)
+    models.add_argument("--json", action="store_true")
+    models.add_argument("--configured", action="store_true", help="Show only models selected by environment config.")
+
     for name in ("plan", "chat"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--provider", default="null")
@@ -29,6 +38,43 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command in {"providers", "models"}:
+            config = RouterConfig.from_env() if args.configured else RouterConfig.all_builtin()
+            router = Router(config)
+            if args.command == "providers":
+                payload = {
+                    "providers": [
+                        {
+                            "id": provider.id,
+                            "name": provider.name,
+                            "api_style": provider.api_style,
+                            "requires_api_key": provider.requires_api_key,
+                            "env_vars": list(provider.env_vars),
+                            "status": provider.status,
+                        }
+                        for provider in router.list_providers()
+                    ]
+                }
+                if args.json:
+                    print(json.dumps(payload, indent=2, ensure_ascii=True))
+                else:
+                    for provider in payload["providers"]:
+                        key_note = "key required" if provider["requires_api_key"] else "no key"
+                        print(f'{provider["id"]:<14} {provider["api_style"]:<18} {key_note:<12} {provider["name"]}')
+                return 0
+            payload = {
+                "models": [
+                    {"provider_id": model.provider_id, "id": model.id}
+                    for model in router.list_models(provider=args.provider)
+                ]
+            }
+            if args.json:
+                print(json.dumps(payload, indent=2, ensure_ascii=True))
+            else:
+                for model in payload["models"]:
+                    print(f'{model["provider_id"]:<14} {model["id"]}')
+            return 0
+
         config = RouterConfig.from_env(provider_ids=(args.provider,), model_ids=(args.model,))
         if not config.models:
             config = RouterConfig(
@@ -65,4 +111,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
