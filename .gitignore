@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Local/runtime state
+.env
+.env.*
+!.env.example
+*.local.json
+local-config.json
+provider-key-validation.json
+*key-validation*.json
+router-state.json
+cooldowns.json
+usage.json
+runtime-state.json
+raw-provider-response*.json
+debug-dump*.json
+results/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+

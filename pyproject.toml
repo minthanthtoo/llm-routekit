@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-routekit"
+version = "0.1.0"
+description = "Secret-safe multi-provider LLM routing, fallback, and quota-aware model selection."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "Min Thant Htoo" }]
+keywords = ["llm", "router", "fallback", "gemini", "openai", "providers"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["build>=1.2"]
+
+[project.scripts]
+llm-route = "llm_routekit.cli:main"
+llm-route-server = "llm_routekit.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
